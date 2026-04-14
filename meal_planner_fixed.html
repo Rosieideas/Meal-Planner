@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meal Planner</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    * { box-sizing: border-box; }
+    .font-display { font-family: 'Inter', sans-serif; font-weight: 700; letter-spacing: -0.5px; }
+    .font-body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn 0.5s ease forwards; opacity: 0; }
+    @keyframes fadeIn { to { opacity: 1; } }
+    .slide-up { animation: slideUp 0.4s ease forwards; opacity: 0; transform: translateY(20px); }
+    @keyframes slideUp { to { opacity: 1; transform: translateY(0); } }
+    .chip { transition: all 0.2s ease; cursor: pointer; }
+    .chip:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(51, 253, 255, 0.15); }
+    .chip.selected { box-shadow: 0 0 0 2px #233dff, 0 0 0 4px rgba(35, 61, 255, 0.2); border-color: #3bf9ff !important; }
+    .progress-bar { transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 16px rgba(51, 253, 255, 0.4); }
+    .meal-card { transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(51, 253, 255, 0.1); }
+    .meal-card:hover { transform: translateY(-3px); border-color: rgba(51, 253, 255, 0.3); box-shadow: 0 8px 24px rgba(51, 253, 255, 0.15); }
+    .recipe-link { color: #3bf9ff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s ease; font-weight: 500; }
+    .recipe-link:hover { color: #233dff; text-decoration: underline; }
+    .toast-show { animation: toastIn 0.3s ease forwards; }
+    .toast-hide { animation: toastOut 0.3s ease forwards; }
+    @keyframes toastIn { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform: translateY(0); } }
+    @keyframes toastOut { from { opacity:1; transform: translateY(0); } to { opacity:0; transform: translateY(20px); } }
+    .modal-overlay { animation: fadeIn 0.3s ease forwards; }
+    .modal { animation: slideUp 0.3s ease forwards; }
+    .btn-primary { background: linear-gradient(135deg, #233dff 0%, #3bf9ff 100%); color: #050a30; font-weight: 600; transition: all 0.3s ease; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(35, 61, 255, 0.4); }
+    .btn-secondary { background: #1a2456; color: #3bf9ff; border: 1px solid #3bf9ff; font-weight: 500; transition: all 0.2s ease; }
+    .btn-secondary:hover { background: rgba(51, 253, 255, 0.1); }
+    .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; transition: all 0.2s ease; }
+    .icon-button:hover { transform: scale(1.1); }
+    .gradient-text { background: linear-gradient(135deg, #233dff 0%, #3bf9ff 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .inline-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 2px solid transparent; font-size: 14px; font-weight: 500; background: rgba(26, 36, 86, 0.8); color: #f4f6fc; cursor: pointer; transition: all 0.2s ease; }
+    .inline-chip:hover { border-color: rgba(51,253,255,0.4); }
+    .inline-chip.selected { border-color: #3bf9ff; background: rgba(51,253,255,0.1); color: #3bf9ff; }
+    @media print {
+      #planner-header, #cravings-banner, #diet-disclaimer, footer, .icon-button { display: none !important; }
+      body { background: white !important; }
+      .meal-card { border: 1px solid #ccc !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="h-full font-body">
+<div id="app" class="h-full w-full overflow-auto" style="background:#050a30;">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-6 py-3 rounded-xl text-sm font-semibold shadow-2xl" style="background: linear-gradient(135deg, #fb8f22 0%, #ff6b3d 100%); color:#050a30;"></div>
+
+  <!-- INTAKE FLOW -->
+  <div id="intake-view" class="min-h-full w-full flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-lg">
+      <!-- Progress -->
+      <div class="mb-8">
+        <div class="flex justify-between items-center mb-2">
+          <span id="step-label" class="text-xs font-semibold tracking-widest uppercase" style="color:#233dff;">Step 1 of 6</span>
+          <span id="step-pct" class="text-xs font-medium" style="color:#3bf9ff;">17%</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full" style="background:rgba(51, 253, 255, 0.1);">
+          <div id="progress" class="h-full rounded-full progress-bar" style="background:linear-gradient(90deg,#233dff,#3bf9ff); width:17%;"></div>
+        </div>
+      </div>
+
+      <!-- Steps container -->
+      <div id="steps-container">
+
+        <!-- Step 1: Skill -->
+        <div class="step fade-in" data-step="1">
+          <h1 class="font-display text-4xl mb-3" style="color:#f4f6fc;">Let's build your flavor profile</h1>
+          <p class="mb-8 text-base" style="color:#3bf9ff;">How comfortable are you in the kitchen?</p>
+          <div class="grid grid-cols-1 gap-3">
+            <button onclick="selectSingle(this,'skill','beginner')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">🍳 Beginner</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">I can boil water &amp; follow simple recipes</span>
+            </button>
+            <button onclick="selectSingle(this,'skill','intermediate')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">👨‍🍳 Intermediate</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">Comfortable with most techniques</span>
+            </button>
+            <button onclick="selectSingle(this,'skill','advanced')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">⭐ Advanced</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">Bring on the challenge!</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Cuisines -->
+        <div class="step fade-in hidden" data-step="2">
+          <h1 class="font-display text-4xl mb-3" style="color:#f4f6fc;">What flavors call to you?</h1>
+          <p class="mb-6 text-base" style="color:#3bf9ff;">Pick all that appeal (at least one)</p>
+          <div class="flex flex-wrap gap-2" id="cuisine-options"></div>
+        </div>
+
+        <!-- Step 3: Budget -->
+        <div class="step fade-in hidden" data-step="3">
+          <h1 class="font-display text-4xl mb-3" style="color:#f4f6fc;">What's your weekly food budget?</h1>
+          <p class="mb-8 text-base" style="color:#3bf9ff;">Per person, roughly</p>
+          <div class="grid grid-cols-1 gap-3">
+            <button onclick="selectSingle(this,'budget','low')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">💰 Budget-friendly</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">Under $50/week</span>
+            </button>
+            <button onclick="selectSingle(this,'budget','mid')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">💵 Moderate</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">$50–100/week</span>
+            </button>
+            <button onclick="selectSingle(this,'budget','high')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">✨ No limit</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">Quality is priority</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 4: Diet & Allergies -->
+        <div class="step fade-in hidden" data-step="4">
+          <h1 class="font-display text-4xl mb-3" style="color:#f4f6fc;">Any dietary needs or allergies?</h1>
+          <p class="mb-6 text-base" style="color:#3bf9ff;">Select all that apply (or skip)</p>
+          <div class="space-y-5">
+            <div>
+              <p class="text-sm font-semibold mb-3" style="color:#3bf9ff;">Dietary Preferences</p>
+              <div class="flex flex-wrap gap-2" id="diet-options"></div>
+            </div>
+            <div>
+              <p class="text-sm font-semibold mb-3" style="color:#3bf9ff;">Common Allergies</p>
+              <div class="flex flex-wrap gap-2" id="allergy-options"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 5: Time -->
+        <div class="step fade-in hidden" data-step="5">
+          <h1 class="font-display text-4xl mb-3" style="color:#f4f6fc;">How much time for cooking?</h1>
+          <p class="mb-8 text-base" style="color:#3bf9ff;">On a typical weeknight</p>
+          <div class="grid grid-cols-1 gap-3">
+            <button onclick="selectSingle(this,'time','15')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">⚡ 15 minutes</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">Quick &amp; easy</span>
+            </button>
+            <button onclick="selectSingle(this,'time','30')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">🕐 30 minutes</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">A solid weeknight window</span>
+            </button>
+            <button onclick="selectSingle(this,'time','60')" class="chip rounded-xl px-5 py-4 text-left border-2 border-transparent" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc;">
+              <span class="font-semibold text-base">🍲 60+ minutes</span><br>
+              <span class="text-sm" style="color:#3bf9ff;">I enjoy the process</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 6: Cravings -->
+        <div class="step fade-in hidden" data-step="6">
+          <h1 class="font-display text-4xl mb-3" style="color:#f4f6fc;">What sounds good lately?</h1>
+          <p class="mb-6 text-base" style="color:#3bf9ff;">Anything you've been craving?</p>
+          <textarea id="cravings-input" rows="4" class="w-full rounded-xl px-5 py-4 text-base border-2 focus:outline-none transition-all" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc; border-color:rgba(51, 253, 255, 0.2);" placeholder="e.g. Something warm &amp; hearty, tacos, fresh salads, comfort food..."></textarea>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Navigation -->
+    <div class="flex justify-between mt-8 gap-4 w-full max-w-lg">
+      <button id="back-btn" onclick="prevStep()" class="hidden px-5 py-2.5 rounded-xl font-medium text-sm btn-secondary">← Back</button>
+      <div class="flex-1"></div>
+      <button id="next-btn" onclick="nextStep()" class="px-8 py-3 rounded-xl font-semibold text-sm btn-primary shadow-lg">Next →</button>
+    </div>
+    <div style="height: 80px;"></div>
+  </div>
+
+  <!-- PLANNER VIEW -->
+  <div id="planner-view" class="min-h-full w-full hidden">
+    <header id="planner-header" class="px-6 pt-6 pb-4 flex items-center justify-between border-b" style="border-color:rgba(51, 253, 255, 0.1);">
+      <div>
+        <h1 class="font-display text-3xl gradient-text">Meal Planner</h1>
+        <p class="text-sm mt-1" style="color:#3bf9ff;">Ideas for the Week</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="showCravingsPrompt()" class="icon-button" style="background:rgba(51, 253, 255, 0.1); color:#3bf9ff;" title="Refresh meal ideas">
+          <i data-lucide="sparkles" style="width:18px;height:18px;"></i>
+        </button>
+        <button onclick="showShareOptions()" class="icon-button" style="background:rgba(251, 143, 34, 0.1); color:#fb8f22;" title="Share meal plan">
+          <i data-lucide="share-2" style="width:18px;height:18px;"></i>
+        </button>
+        <button onclick="resetProfile()" class="icon-button" style="background:rgba(35, 61, 255, 0.1); color:#233dff;" title="Start over">
+          <i data-lucide="rotate-ccw" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Cravings refresh banner -->
+    <div id="cravings-banner" class="hidden mx-6 mt-4 mb-2 p-4 rounded-xl slide-up" style="background:rgba(51, 253, 255, 0.05); border:1px solid rgba(51, 253, 255, 0.2);">
+      <p class="text-sm font-medium mb-3" style="color:#f4f6fc;">What are you in the mood for this week?</p>
+      <div class="flex gap-2">
+        <input id="craving-refresh" type="text" class="flex-1 px-4 py-2 rounded-lg text-sm border-2 focus:outline-none transition-all" style="background:rgba(26, 36, 86, 0.8); color:#f4f6fc; border-color:rgba(51, 253, 255, 0.2);" placeholder="Comfort food, light &amp; fresh, spicy...">
+        <button onclick="regenerateMeals()" class="px-6 py-2 rounded-lg text-sm font-semibold btn-primary">Go</button>
+      </div>
+    </div>
+
+    <!-- Dietary disclaimer -->
+    <div id="diet-disclaimer" class="mx-6 mt-4 mb-2 p-4 rounded-xl" style="background:rgba(251, 143, 34, 0.1); border:1px solid rgba(251, 143, 34, 0.3);">
+      <p class="text-sm" style="color:#fb8f22;"><strong>✨ A note on variety:</strong> We curate meal ideas that match your preferences. For detailed recipes, search for each meal idea online or click the recipe links!</p>
+    </div>
+
+    <!-- Share modal -->
+    <div id="share-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.6);">
+      <div class="modal rounded-2xl p-6 max-w-md w-full" style="background:#1a2456;">
+        <div class="flex justify-between items-center mb-6">
+          <h2 class="font-display text-2xl" style="color:#f4f6fc;">Share Your Plan</h2>
+          <button onclick="closeShareModal()" style="color:#3bf9ff; cursor:pointer; background:none; border:none; font-size:2rem; line-height:1;">×</button>
+        </div>
+        <div class="space-y-3">
+          <button onclick="printPlan()" class="w-full px-4 py-3 rounded-xl font-semibold text-sm transition-all flex items-center gap-3" style="background:rgba(251, 143, 34, 0.2); color:#fb8f22; border:1px solid rgba(251, 143, 34, 0.4);">
+            <i data-lucide="printer" style="width:18px;height:18px;"></i> Print Plan
+          </button>
+          <button onclick="copyPlan()" class="w-full px-4 py-3 rounded-xl font-semibold text-sm transition-all flex items-center gap-3" style="background:rgba(51,253,255,0.1); color:#3bf9ff; border:1px solid rgba(51,253,255,0.3);">
+            <i data-lucide="copy" style="width:18px;height:18px;"></i> Copy to Clipboard
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Days grid -->
+    <div id="days-grid" class="px-6 pb-24 grid gap-6 mt-4"></div>
+
+    <!-- Loading overlay -->
+    <div id="loading-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center modal-overlay" style="background:rgba(5, 10, 48, 0.9);">
+      <div class="text-center">
+        <div class="inline-block w-12 h-12 border-4 rounded-full animate-spin" style="border:4px solid rgba(51, 253, 255, 0.1); border-top-color:#3bf9ff;"></div>
+        <p class="mt-4 font-semibold text-lg" style="color:#f4f6fc;">Cooking up your plan...</p>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="fixed bottom-0 left-0 right-0 text-center py-3 z-10" style="background:#050a30; border-top:1px solid rgba(51, 253, 255, 0.1);">
+      <p class="text-xs" style="color:#3bf9ff; font-family:Inter,sans-serif;">© 2026 Tru Tech Marketing Support. All rights reserved.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---- STATE ----
+let currentStep = 1;
+const totalSteps = 6;
+let profile = { skill: '', cuisines: [], budget: '', diet: [], allergies: [], time: '', cravings: '' };
+let currentMeals = [];
+
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const MEAL_TYPES = ['Breakfast','Lunch','Dinner'];
+
+const CUISINES = [
+  { id:'italian', emoji:'🇮🇹', label:'Italian' },
+  { id:'mexican', emoji:'🇲🇽', label:'Mexican' },
+  { id:'japanese', emoji:'🇯🇵', label:'Japanese' },
+  { id:'indian', emoji:'🇮🇳', label:'Indian' },
+  { id:'thai', emoji:'🇹🇭', label:'Thai' },
+  { id:'mediterranean', emoji:'🫒', label:'Mediterranean' },
+  { id:'american', emoji:'🇺🇸', label:'American' },
+  { id:'korean', emoji:'🇰🇷', label:'Korean' },
+  { id:'chinese', emoji:'🇨🇳', label:'Chinese' },
+  { id:'french', emoji:'🇫🇷', label:'French' },
+  { id:'vietnamese', emoji:'🇻🇳', label:'Vietnamese' },
+  { id:'greek', emoji:'🇬🇷', label:'Greek' },
+  { id:'moroccan', emoji:'🇲🇦', label:'Moroccan' },
+  { id:'middle-eastern', emoji:'🌙', label:'Middle Eastern' },
+  { id:'spanish', emoji:'🇪🇸', label:'Spanish' },
+  { id:'caribbean', emoji:'🏝️', label:'Caribbean' },
+  { id:'peruvian', emoji:'🇵🇪', label:'Peruvian' },
+  { id:'german', emoji:'🇩🇪', label:'German' },
+  { id:'southern', emoji:'🌽', label:'Southern US' },
+  { id:'cajun', emoji:'🎺', label:'Cajun' },
+  { id:'vegetarian', emoji:'🥗', label:'Vegetarian' },
+  { id:'vegan', emoji:'🌱', label:'Vegan' },
+];
+
+const DIETS = [
+  { id:'none', emoji:'🍽️', label:'No restrictions' },
+  { id:'vegetarian', emoji:'🥬', label:'Vegetarian' },
+  { id:'pescatarian', emoji:'🐟', label:'Pescatarian' },
+  { id:'vegan', emoji:'🌱', label:'Vegan' },
+  { id:'gluten-free', emoji:'🌾', label:'Gluten-free' },
+  { id:'dairy-free', emoji:'🥛', label:'Dairy-free' },
+  { id:'keto', emoji:'🥑', label:'Keto' },
+  { id:'paleo', emoji:'🥩', label:'Paleo' },
+];
+
+const ALLERGIES = [
+  { id:'peanuts', emoji:'🥜', label:'Peanuts' },
+  { id:'tree-nuts', emoji:'🌰', label:'Tree Nuts' },
+  { id:'shellfish', emoji:'🦐', label:'Shellfish' },
+  { id:'fish', emoji:'🐟', label:'Fish' },
+  { id:'soy', emoji:'🌱', label:'Soy' },
+  { id:'egg', emoji:'🥚', label:'Eggs' },
+  { id:'sesame', emoji:'🤎', label:'Sesame' },
+];
+
+// ---- MEAL DATABASE ----
+const MEAL_DB = {
+  italian: {
+    Breakfast: [
+      { name:'Caprese Toast', desc:'Fresh mozzarella, tomato & basil on crusty bread', time:'15', budget:'low', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a56117/caprese-toast-recipe/' },
+      { name:'Ricotta Pancakes', desc:'Fluffy lemon ricotta pancakes with honey', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/ricotta-pancakes-3287130' },
+      { name:'Bruschetta al Pomodoro', desc:'Toasted bread with fresh tomato & garlic', time:'15', budget:'low', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55863/bruschetta-recipe/' },
+      { name:'Frittata di Verdure', desc:'Open-faced veggie egg bake with parmesan', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.giallozafferano.it/ricetta-frittata-di-verdure/' },
+      { name:'Focaccia al Rosmarino', desc:'Rosemary focaccia with olive oil', time:'45', budget:'low', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/focaccia-rosemary' },
+      { name:'Granita di Caffè', desc:'Frozen coffee with whipped cream', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/italian-granita-coffee' },
+      { name:'Biscotti with Coffee', desc:'Twice-baked almond cookies with espresso dip', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/biscotti' },
+    ],
+    Lunch: [
+      { name:'Panzanella Salad', desc:'Tuscan bread salad with ripe tomatoes', time:'15', budget:'low', skill:'beginner', recipe:'https://www.epicurious.com/recipes/food/views/panzanella-salad-51159890' },
+      { name:'Pasta Norma', desc:'Eggplant, tomato & ricotta pasta', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/pasta-norma' },
+      { name:'Ribollita', desc:'Tuscan vegetable & bread soup', time:'60', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/ribollita' },
+      { name:'Cacio e Pepe', desc:'Simple pepper & cheese pasta', time:'20', budget:'low', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/cacio-e-pepe' },
+      { name:'Minestrone Verdure', desc:'Mixed vegetable & pasta soup', time:'45', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/minestrone-verdure' },
+      { name:'Penne all\'Arrabbiata', desc:'Spicy tomato & chili pasta', time:'20', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/penne-arrabbiata' },
+      { name:'Fettuccine Alfredo', desc:'Ribbon pasta with cream sauce', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/fettuccine-alfredo' },
+    ],
+    Dinner: [
+      { name:'Chicken Parmigiana', desc:'Crispy breaded chicken with marinara & mozzarella', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a7889/chicken-parmigiana-recipe/' },
+      { name:'Osso Buco', desc:'Braised veal shanks in tomato wine sauce', time:'60', budget:'high', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/osso-buco-2127395' },
+      { name:'Ragu Bolognese', desc:'Slow-cooked meat sauce with pasta', time:'120', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/ragu-bolognese' },
+      { name:'Saltimbocca alla Romana', desc:'Veal with prosciutto & sage', time:'30', budget:'high', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/saltimbocca' },
+      { name:'Branzino al Forno', desc:'Whole roasted sea bass', time:'45', budget:'high', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/roasted-branzino' },
+      { name:'Bistecca alla Fiorentina', desc:'Florentine T-bone steak', time:'30', budget:'high', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/bistecca-fiorentina' },
+      { name:'Spezzatino di Manzo', desc:'Beef stew with wine & herbs', time:'60', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/beef-stew-italian' },
+    ]
+  },
+  mexican: {
+    Breakfast: [
+      { name:'Chilaquiles', desc:'Crispy tortilla chips in salsa verde with eggs', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55363/chilaquiles-recipe/' },
+      { name:'Huevos Rancheros', desc:'Fried eggs on tortillas with salsa', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/huevos-rancheros-3316669' },
+      { name:'Huevos a la Mexicana', desc:'Eggs with peppers, tomatoes & onion', time:'15', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/huevos-mexicana' },
+      { name:'Quesadilla con Chorizo', desc:'Chorizo cheese quesadilla', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/chorizo-quesadilla' },
+      { name:'Pan Dulce', desc:'Sweet Mexican pastry with coffee', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/pan-dulce' },
+      { name:'Breakfast Tacos', desc:'Scrambled egg & potato tacos', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/breakfast-taquitos' },
+      { name:'Tamales', desc:'Traditional corn masa with filling', time:'60', budget:'low', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/tamales-rojos' },
+    ],
+    Lunch: [
+      { name:'Fish Tacos', desc:'Battered fish with cabbage slaw & lime crema', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a53261/crispy-fish-tacos-recipe/' },
+      { name:'Tacos al Pastor', desc:'Marinated pork with pineapple', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55867/al-pastor-tacos-recipe/' },
+      { name:'Sopa de Tortilla', desc:'Crispy tortilla chip soup', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/tortilla-soup' },
+      { name:'Ceviche de Camarones', desc:'Shrimp cured in lime juice', time:'20', budget:'high', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55865/ceviche-recipe/' },
+      { name:'Pozole Verde', desc:'Green hominy & pork soup', time:'60', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/pozole-verde' },
+      { name:'Enchiladas Rojas', desc:'Red chile sauce enchiladas', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/enchiladas-rojo' },
+      { name:'Carne Asada Tacos', desc:'Grilled marinated beef tacos', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/carne-asada-tacos' },
+    ],
+    Dinner: [
+      { name:'Carnitas Tacos', desc:'Slow-braised pork shoulder with pickled onions', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a7853/carnitas-tacos-recipe/' },
+      { name:'Mole Rojo', desc:'Complex red sauce with chiles & chocolate', time:'60', budget:'high', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/mole-rojo-recipe' },
+      { name:'Tinga de Pollo', desc:'Chicken in smoky chipotle sauce', time:'45', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/tinga-pollo' },
+      { name:'Birria', desc:'Slow-cooked meat stew', time:'120', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/birria' },
+      { name:'Chiles en Nogada', desc:'Poblano with walnut cream sauce', time:'60', budget:'high', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/chiles-en-nogada-3317463' },
+      { name:'Cochinita Pibil', desc:'Yucatan slow-roasted pork', time:'90', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/cochinita-pibil' },
+      { name:'Camarones Enchipotlados', desc:'Spicy chipotle shrimp', time:'25', budget:'high', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/camarones-enchipotlados' },
+    ]
+  },
+  japanese: {
+    Breakfast: [
+      { name:'Tamagoyaki', desc:'Sweet rolled omelette with rice', time:'15', budget:'low', skill:'intermediate', recipe:'https://www.justonecookbook.com/tamagoyaki/' },
+      { name:'Tamago Kake Gohan', desc:'Raw egg over rice with soy sauce', time:'5', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/tamago-kake-gohan/' },
+      { name:'Salmon Roe Rice Bowl', desc:'Ikura donburi rice bowl', time:'10', budget:'high', skill:'beginner', recipe:'https://www.justonecookbook.com/ikura-donburi/' },
+      { name:'Natto Gohan', desc:'Fermented beans over steamed rice', time:'5', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/natto-gohan/' },
+      { name:'Miso Soup & Rice', desc:'Classic breakfast combo', time:'15', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/miso-soup/' },
+      { name:'Okonomiyaki Mini', desc:'Mini Japanese savory pancakes', time:'25', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/okonomiyaki-mini/' },
+      { name:'Onigiri', desc:'Rice balls with fillings', time:'20', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/onigiri/' },
+    ],
+    Lunch: [
+      { name:'Teriyaki Chicken Bowl', desc:'Glazed chicken over steamed rice with veggies', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55869/teriyaki-chicken-rice-bowl-recipe/' },
+      { name:'Soba Noodle Salad', desc:'Buckwheat noodles with vegetables', time:'25', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/soba-salad/' },
+      { name:'Tempura Udon', desc:'Udon with fried shrimp tempura', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.justonecookbook.com/tempura-udon/' },
+      { name:'Oyakodon', desc:'Chicken & egg simmered over rice', time:'20', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/oyakodon/' },
+      { name:'Yakisoba', desc:'Stir-fried noodles with sauce', time:'25', budget:'mid', skill:'beginner', recipe:'https://www.justonecookbook.com/yakisoba/' },
+      { name:'Kare Raisu', desc:'Japanese curry over steamed rice', time:'30', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/kare-raisu/' },
+      { name:'Tori Karaage Bowl', desc:'Crispy fried chicken over rice', time:'30', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/tori-karaage/' },
+    ],
+    Dinner: [
+      { name:'Chicken Katsu Curry', desc:'Crispy cutlet with Japanese curry sauce', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a53197/katsu-curry-recipe/' },
+      { name:'Salmon Teriyaki', desc:'Glazed salmon with steamed rice & edamame', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.justonecookbook.com/salmon-teriyaki/' },
+      { name:'Ramen', desc:'Rich broth with noodles, egg & toppings', time:'60', budget:'mid', skill:'advanced', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a53277/classic-ramen-recipe/' },
+      { name:'Sukiyaki', desc:'Hot pot with beef, tofu & vegetables', time:'30', budget:'high', skill:'intermediate', recipe:'https://www.justonecookbook.com/sukiyaki/' },
+      { name:'Yakitori', desc:'Grilled chicken skewers with sweet glaze', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.justonecookbook.com/yakitori/' },
+      { name:'Nikujaga', desc:'Hearty beef & potato stew', time:'45', budget:'low', skill:'beginner', recipe:'https://www.justonecookbook.com/nikujaga/' },
+      { name:'Shrimp Tempura', desc:'Light battered shrimp with dipping sauce', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.justonecookbook.com/shrimp-tempura/' },
+    ]
+  },
+  indian: {
+    Breakfast: [
+      { name:'Masala Dosa', desc:'Crispy rice crepe with spiced potato filling', time:'45', budget:'mid', skill:'advanced', recipe:'https://www.indianhealthyrecipes.com/masala-dosa-recipe/' },
+      { name:'Aloo Paratha', desc:'Potato-stuffed flatbread with butter', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/aloo-paratha/' },
+      { name:'Puri Bhaji', desc:'Fried bread with spiced potato curry', time:'30', budget:'low', skill:'beginner', recipe:'https://www.indianhealthyrecipes.com/puri-bhaji/' },
+      { name:'Upma', desc:'Savory semolina porridge with vegetables', time:'20', budget:'low', skill:'beginner', recipe:'https://www.indianhealthyrecipes.com/upma/' },
+      { name:'Idli & Sambar', desc:'Steamed rice cakes with lentil soup', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/idli-recipe/' },
+      { name:'Chole Bhature', desc:'Fried bread with spiced chickpeas', time:'45', budget:'low', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/chole-bhature/' },
+      { name:'Sabudana Khichdi', desc:'Sago & peanut savory porridge', time:'20', budget:'low', skill:'beginner', recipe:'https://www.indianhealthyrecipes.com/sabudana-khichdi/' },
+    ],
+    Lunch: [
+      { name:'Chana Masala', desc:'Spiced chickpea curry with warm naan', time:'30', budget:'low', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a53214/chana-masala-recipe/' },
+      { name:'Dal Tadka', desc:'Tempered yellow lentils with cumin & garlic', time:'30', budget:'low', skill:'beginner', recipe:'https://www.indianhealthyrecipes.com/dal-tadka-recipe/' },
+      { name:'Biryani', desc:'Fragrant layered rice with spiced chicken', time:'60', budget:'mid', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/aarti-sequeira/chicken-biryani-3313420' },
+      { name:'Rajma Rice', desc:'Kidney bean curry with steamed rice', time:'30', budget:'low', skill:'beginner', recipe:'https://www.indianhealthyrecipes.com/rajma-rice/' },
+      { name:'Aloo Gobi', desc:'Potato & cauliflower stir-fry', time:'25', budget:'low', skill:'beginner', recipe:'https://www.indianhealthyrecipes.com/aloo-gobi/' },
+      { name:'Dal Makhani', desc:'Creamy black lentil curry', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/dal-makhani/' },
+      { name:'Sambar Rice', desc:'Lentil & vegetable stew over rice', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/sambar-recipe/' },
+    ],
+    Dinner: [
+      { name:'Butter Chicken', desc:'Creamy tomato curry with tender chicken', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/butter-chicken-5311221' },
+      { name:'Palak Paneer', desc:'Spinach curry with soft cheese cubes', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/palak-paneer-recipe/' },
+      { name:'Lamb Rogan Josh', desc:'Slow-cooked lamb in aromatic Kashmiri sauce', time:'60', budget:'high', skill:'advanced', recipe:'https://www.bbcgoodfood.com/recipes/lamb-rogan-josh' },
+      { name:'Tandoori Chicken', desc:'Yogurt-marinated chicken baked in oven', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/tandoori-chicken/' },
+      { name:'Fish Curry', desc:'Spiced coconut fish curry', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/fish-curry-recipe/' },
+      { name:'Paneer Tikka Masala', desc:'Creamy sauce with spiced paneer', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/paneer-tikka-masala/' },
+      { name:'Chicken Chettinad', desc:'Spicy South Indian chicken curry', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/chettinad-chicken/' },
+    ]
+  },
+  thai: {
+    Breakfast: [
+      { name:'Jok', desc:'Rice porridge with pork & ginger', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/jok-thai-rice-porridge-2133102' },
+      { name:'Kao Tom', desc:'Rice soup with chicken & ginger', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/khao-tom-thai-rice-soup-2133091' },
+      { name:'Mango Sticky Rice', desc:'Sweet rice with fresh mango & coconut', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/thai-mango-sticky-rice-3315534' },
+      { name:'Thai Fried Rice Egg', desc:'Morning fried rice with fried egg', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/thai-fried-rice-breakfast' },
+      { name:'Toast with Pandan Custard', desc:'Grilled bread with sweet pandan cream', time:'15', budget:'low', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a53179/pandan-custard-toast-recipe/' },
+      { name:'Coconut Rice', desc:'Rice cooked in coconut milk', time:'25', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/coconut-rice-thai' },
+      { name:'Thai Basil Eggs', desc:'Fried eggs with holy basil & fish sauce', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/basil-eggs-thai' },
+    ],
+    Lunch: [
+      { name:'Pad Thai', desc:'Stir-fried rice noodles with tamarind sauce', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/ina-garten/pad-thai-3244667' },
+      { name:'Green Papaya Salad', desc:'Spicy, tangy shredded salad with peanuts', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/tyler-florence/green-papaya-salad-som-tam-recipe-1922471' },
+      { name:'Tom Yum Soup', desc:'Hot & sour shrimp soup with lemongrass', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/food-network-kitchen/tom-yum-soup-3282945' },
+      { name:'Larb', desc:'Spicy minced meat salad with herbs', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/larb-thai-spicy-meat-salad-2136639' },
+      { name:'Pad Krapow Gai', desc:'Chicken with holy basil stir-fry', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/pad-krapow-gai' },
+      { name:'Khao Soi', desc:'Chiang Mai curry noodle soup', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/khao-soi' },
+      { name:'Spring Rolls', desc:'Fresh rolls with peanut dipping sauce', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/spring-rolls-thai' },
+    ],
+    Dinner: [
+      { name:'Green Curry', desc:'Coconut curry with Thai basil & veggies', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/thai-green-curry-4672899' },
+      { name:'Red Curry', desc:'Aromatic red curry paste with beef', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/red-curry-2131621' },
+      { name:'Massaman Curry', desc:'Rich peanut curry with potatoes', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/massaman-chicken-curry-3297661' },
+      { name:'Basil Stir-Fry', desc:'Holy basil with ground meat', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/thai-basil-chicken-recipe-2016-3296346' },
+      { name:'Whole Fried Fish', desc:'Crispy fried fish with chili & lime', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/whole-fried-fish-with-spicy-lime-dipping-sauce-recipe-2135978' },
+      { name:'Panang Curry', desc:'Rich peanut curry with lime leaves', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/panang-curry-recipe-2131632' },
+      { name:'Tom Kha Gai', desc:'Coconut chicken soup with galangal', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/tom-kha-gai-thai-coconut-chicken-soup-3314568' },
+    ]
+  },
+  mediterranean: {
+    Breakfast: [
+      { name:'Shakshuka', desc:'Eggs poached in spiced tomato sauce', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/shakshuka' },
+      { name:'Greek Yogurt Bowl', desc:'Thick yogurt with honey, nuts & fruit', time:'15', budget:'low', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a56211/greek-yogurt-breakfast-bowls-recipe/' },
+      { name:'Labneh Toast', desc:'Strained yogurt on toast with za\'atar', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/labneh-toast-recipe-3316115' },
+      { name:'Menemen', desc:'Turkish scrambled eggs with peppers', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/menemen-turkish-scrambled-eggs-2133123' },
+      { name:'Pita & Hummus', desc:'Warm pita with creamy homemade hummus', time:'15', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/hummus-and-pita' },
+      { name:'Halloumi & Tomato', desc:'Grilled cheese with fresh tomatoes', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/grilled-halloumi' },
+      { name:'Spinach Pie', desc:'Phyllo pastry with spinach filling', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/spinach-pie' },
+    ],
+    Lunch: [
+      { name:'Falafel Wrap', desc:'Crispy chickpea fritters with tahini', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/falafel-wrap-3314930' },
+      { name:'Greek Salad', desc:'Tomato, cucumber, olive & feta', time:'15', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/greek-salad' },
+      { name:'Lentil Soup', desc:'Warming red lentil soup with cumin', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/red-lentil-soup' },
+      { name:'Tabbouleh', desc:'Parsley salad with bulgur & lemon', time:'15', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/tabbouleh' },
+      { name:'Mezze Platter', desc:'Selection of olives, cheese, bread & dips', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/mediterranean-mezze-platter-recipe-3317451' },
+      { name:'Couscous Salad', desc:'Fluffy couscous with veggies & lemon', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/couscous-salad' },
+      { name:'White Bean Salad', desc:'Beans with herbs, lemon & olive oil', time:'15', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/white-bean-salad' },
+    ],
+    Dinner: [
+      { name:'Grilled Lamb Kofta', desc:'Spiced lamb skewers with tzatziki', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/lamb-kofta-recipe-2016-1925341' },
+      { name:'Moussaka', desc:'Layered eggplant & meat sauce bake', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/moussaka' },
+      { name:'Stuffed Peppers', desc:'Bell peppers filled with herbed rice & meat', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/stuffed-peppers' },
+      { name:'Baked Sea Bass', desc:'Whole fish with lemon, herbs & olives', time:'60', budget:'high', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/baked-sea-bass-with-herbs-and-lemon-recipe-2015735' },
+      { name:'Chicken Souvlaki', desc:'Marinated grilled chicken with pita', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/chicken-souvlaki' },
+      { name:'Shrimp Saganaki', desc:'Shrimp baked in tomato & feta cheese', time:'30', budget:'high', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/shrimp-saganaki' },
+      { name:'Spanakopita', desc:'Spinach & feta phyllo pie', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/spanakopita' },
+    ]
+  },
+  american: {
+    Breakfast: [
+      { name:'Classic Pancakes', desc:'Fluffy buttermilk pancakes with maple syrup', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/buttermilk-pancakes-southern' },
+      { name:'Bacon & Eggs', desc:'Crispy bacon with sunny-side-up eggs', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/country-breakfast' },
+      { name:'French Toast', desc:'Custardy bread soaked in egg & cinnamon', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/french-toast' },
+      { name:'Breakfast Burrito', desc:'Scrambled eggs, cheese & salsa in a wrap', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/breakfast-burrito' },
+      { name:'Avocado Toast', desc:'Smashed avocado with egg on sourdough', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55866/avocado-toast-recipe/' },
+      { name:'Bagel & Cream Cheese', desc:'Everything bagel with lox & cream cheese', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/bagel-cream-cheese' },
+      { name:'Waffles', desc:'Crispy golden waffles with butter & syrup', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/waffles-american' },
+    ],
+    Lunch: [
+      { name:'Classic Burger', desc:'Juicy beef patty with lettuce, tomato & cheese', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a7865/classic-burger-recipe/' },
+      { name:'BLT Sandwich', desc:'Bacon, lettuce & tomato on toasted bread', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/blt-sandwich' },
+      { name:'Mac & Cheese', desc:'Creamy baked macaroni with cheddar', time:'45', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/mac-cheese' },
+      { name:'Caesar Salad', desc:'Romaine, croutons & parmesan dressing', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/caesar-salad' },
+      { name:'Grilled Cheese Soup', desc:'Tomato soup with grilled cheese', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/tomato-soup-grilled-cheese' },
+      { name:'Club Sandwich', desc:'Triple-decker turkey & bacon sandwich', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/club-sandwich' },
+      { name:'Cobb Salad', desc:'Chopped salad with chicken, egg & avocado', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/cobb-salad' },
+    ],
+    Dinner: [
+      { name:'Meatloaf', desc:'Classic ground beef meatloaf with glaze', time:'60', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/meatloaf' },
+      { name:'BBQ Ribs', desc:'Slow-cooked baby back ribs with BBQ sauce', time:'120', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/bbq-ribs' },
+      { name:'Chicken Pot Pie', desc:'Creamy chicken with flaky pastry crust', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/chicken-pot-pie' },
+      { name:'Steak & Potatoes', desc:'Pan-seared ribeye with roasted potatoes', time:'45', budget:'high', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/steak-potatoes' },
+      { name:'Spaghetti & Meatballs', desc:'Homemade meatballs in marinara sauce', time:'60', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/spaghetti-meatballs' },
+      { name:'Roast Chicken', desc:'Herb-roasted whole chicken with veggies', time:'90', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/roast-chicken-american' },
+      { name:'Fish & Chips', desc:'Beer-battered fish with fries', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/fish-chips-american' },
+    ]
+  },
+  korean: {
+    Breakfast: [
+      { name:'Kimchi Fried Rice', desc:'Spicy fried rice with kimchi & egg', time:'15', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/kimchi-bokkeumbap' },
+      { name:'Doenjang Jjigae', desc:'Fermented soybean paste soup', time:'25', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/doenjang-jjigae' },
+      { name:'Juk (Rice Porridge)', desc:'Creamy rice porridge with toppings', time:'30', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/juk' },
+      { name:'Gyeran-jjim', desc:'Steamed egg custard', time:'15', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/gyeran-jjim' },
+      { name:'Pajeon', desc:'Green onion savory pancake', time:'20', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/pajeon' },
+      { name:'Tteok (Rice Cakes)', desc:'Chewy rice cakes with sweet sauce', time:'20', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/tteok' },
+      { name:'Bap & Banchan', desc:'Rice with assorted small side dishes', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/banchan' },
+    ],
+    Lunch: [
+      { name:'Bibimbap', desc:'Colorful rice bowl with veggies, beef & egg', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/dolsot-bibimbap' },
+      { name:'Korean Fried Chicken', desc:'Double-fried crispy chicken with sweet glaze', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/crispy-chicken' },
+      { name:'Tteokbokki', desc:'Spicy rice cake stir-fry', time:'20', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/tteokbokki' },
+      { name:'Jajangmyeon', desc:'Noodles with black bean sauce', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/jajangmyeon' },
+      { name:'Japchae', desc:'Glass noodles with stir-fried vegetables', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/japchae' },
+      { name:'Sundubu Jjigae', desc:'Spicy soft tofu stew', time:'25', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/sundubu-jjigae' },
+      { name:'Kimbap', desc:'Seaweed rice rolls with fillings', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/kimbap' },
+    ],
+    Dinner: [
+      { name:'Korean BBQ', desc:'Tabletop grilled meats with banchan', time:'45', budget:'high', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/korean-bbq' },
+      { name:'Bulgogi', desc:'Sweet marinated beef stir-fry', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.maangchi.com/recipe/bulgogi' },
+      { name:'Samgyeopsal', desc:'Grilled pork belly with dipping sauces', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.maangchi.com/recipe/samgyeopsal' },
+      { name:'Kimchi Jjigae', desc:'Spicy fermented kimchi stew', time:'30', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/kimchi-jjigae' },
+      { name:'Galbi', desc:'Marinated short ribs', time:'60', budget:'high', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/galbi' },
+      { name:'Dakgalbi', desc:'Spicy stir-fried chicken', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.maangchi.com/recipe/dakgalbi' },
+      { name:'Doenjang Jjigae Dinner', desc:'Hearty soybean paste stew', time:'30', budget:'low', skill:'beginner', recipe:'https://www.maangchi.com/recipe/doenjang-jjigae-dinner' },
+    ]
+  },
+  chinese: {
+    Breakfast: [
+      { name:'Congee', desc:'Silky rice porridge with toppings', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/congee' },
+      { name:'Dim Sum Variety', desc:'Steamed dumplings & buns', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/dim-sum' },
+      { name:'Scallion Pancake', desc:'Flaky pan-fried pancake', time:'25', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/scallion-pancake-chinese' },
+      { name:'Xiao Long Bao', desc:'Soup-filled dumplings', time:'60', budget:'mid', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/xiao-long-bao' },
+      { name:'Youtiao', desc:'Deep-fried bread sticks', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/youtiao-chinese' },
+      { name:'Century Egg Congee', desc:'Porridge with preserved egg', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/century-egg-congee' },
+      { name:'Pork Bun', desc:'Fluffy steamed char siu bao', time:'45', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/pork-bun-chinese' },
+    ],
+    Lunch: [
+      { name:'Kung Pao Chicken', desc:'Spicy peanut & dried chili stir-fry', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55869/kung-pao-chicken-recipe/' },
+      { name:'Mapo Tofu', desc:'Silky tofu in spicy bean sauce', time:'25', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/mapo-tofu' },
+      { name:'Dan Dan Noodles', desc:'Spicy sesame noodles with pork', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/dan-dan-noodles' },
+      { name:'Hot & Sour Soup', desc:'Tangy egg-drop soup with mushrooms', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/hot-sour-soup-chinese' },
+      { name:'Fried Rice', desc:'Classic egg fried rice with veggies', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/fried-rice-chinese' },
+      { name:'Spring Rolls', desc:'Crispy fried spring rolls', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/spring-rolls-chinese' },
+      { name:'Lo Mein', desc:'Stir-fried egg noodles with vegetables', time:'25', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/lo-mein-chinese' },
+    ],
+    Dinner: [
+      { name:'Peking Duck', desc:'Crispy-skinned duck with pancakes', time:'120', budget:'high', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/peking-duck' },
+      { name:'Sweet & Sour Pork', desc:'Tender pork in tangy sauce', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/sweet-sour-pork-chinese' },
+      { name:'Beef & Broccoli', desc:'Tender beef stir-fry with oyster sauce', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55866/beef-broccoli-recipe/' },
+      { name:'General Tso\'s Chicken', desc:'Crispy sweet & spicy chicken', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/general-tsos-chicken' },
+      { name:'Steamed Fish', desc:'Whole fish with ginger & scallion', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/steamed-fish-chinese' },
+      { name:'Red Braised Pork', desc:'Melt-in-mouth pork belly', time:'90', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/red-braised-pork-chinese' },
+      { name:'Ma Po Eggplant', desc:'Soft eggplant in spicy sauce', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/mapo-eggplant' },
+    ]
+  },
+  french: {
+    Breakfast: [
+      { name:'Croissant & Café', desc:'Flaky buttery croissant with café au lait', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/croissants' },
+      { name:'Pain Perdu', desc:'Classic French toast with sugar & cream', time:'20', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/pain-perdu' },
+      { name:'Crêpes', desc:'Thin pancakes with jam or lemon', time:'25', budget:'low', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/french-crepes' },
+      { name:'Baguette & Beurre', desc:'Fresh baguette with butter & jam', time:'10', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/baguette' },
+      { name:'Soft Boiled Egg & Soldiers', desc:'Egg with toasted bread dippers', time:'10', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/soft-boiled-egg' },
+      { name:'Quiche Lorraine Slice', desc:'Bacon & cream egg tart', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/quiche-lorraine' },
+      { name:'Madeleine', desc:'Shell-shaped honey cakes', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/madeleines' },
+    ],
+    Lunch: [
+      { name:'French Onion Soup', desc:'Caramelized onion soup with gruyère crust', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a7866/french-onion-soup-recipe/' },
+      { name:'Croque Monsieur', desc:'Grilled ham & cheese with béchamel', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/croque-monsieur' },
+      { name:'Niçoise Salad', desc:'Tuna, egg & olive salad', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/nicoise-salad' },
+      { name:'Quiche Verdure', desc:'Vegetable tart with creamy filling', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/vegetarian-quiche' },
+      { name:'Crêpe Complète', desc:'Savory buckwheat crêpe with egg', time:'25', budget:'low', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/savory-crepe' },
+      { name:'Pissaladière', desc:'Provençal onion & olive tart', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/pissaladiere' },
+      { name:'Soupe au Pistou', desc:'Provençal vegetable soup with pesto', time:'45', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/soupe-au-pistou' },
+    ],
+    Dinner: [
+      { name:'Coq au Vin', desc:'Chicken braised in red wine with mushrooms', time:'90', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/coq-au-vin' },
+      { name:'Beef Bourguignon', desc:'Slow-cooked beef stew in Burgundy wine', time:'120', budget:'high', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/beef-bourguignon-3314589' },
+      { name:'Duck Confit', desc:'Slow-rendered duck leg', time:'120', budget:'high', skill:'advanced', recipe:'https://www.bbcgoodfood.com/recipes/duck-confit' },
+      { name:'Sole Meunière', desc:'Butter-basted sole with lemon', time:'20', budget:'high', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/sole-meuniere' },
+      { name:'Cassoulet', desc:'Slow-cooked meat & bean casserole', time:'120', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/cassoulet' },
+      { name:'Ratatouille', desc:'Provençal roasted vegetable stew', time:'60', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/ratatouille' },
+      { name:'Bouillabaisse', desc:'Classic Marseille seafood stew', time:'90', budget:'high', skill:'advanced', recipe:'https://www.bbcgoodfood.com/recipes/bouillabaisse' },
+    ]
+  },
+  vegetarian: {
+    Breakfast: [
+      { name:'Shakshuka', desc:'Eggs poached in spiced tomato sauce', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/shakshuka' },
+      { name:'Greek Yogurt Parfait', desc:'Layers of yogurt, granola & berries', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a56211/greek-yogurt-breakfast-bowls-recipe/' },
+      { name:'Veggie Scramble', desc:'Scrambled eggs with spinach & peppers', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/vegetable-scrambled-eggs' },
+      { name:'Chia Pudding', desc:'Overnight chia seed coconut pudding', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/chia-seed-pudding' },
+      { name:'Smoothie Bowl', desc:'Blended acai with granola toppings', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55869/smoothie-bowl-recipe/' },
+      { name:'Avocado Toast', desc:'Smashed avocado with poached egg', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55866/avocado-toast-recipe/' },
+      { name:'Veggie Frittata', desc:'Open-faced egg bake with seasonal veg', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/vegetable-frittata' },
+    ],
+    Lunch: [
+      { name:'Caprese Salad', desc:'Tomato, mozzarella & fresh basil', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55866/caprese-salad-recipe/' },
+      { name:'Lentil Soup', desc:'Warming red lentil soup with cumin', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/red-lentil-soup' },
+      { name:'Falafel Sandwich', desc:'Crispy chickpea fritters with tahini', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/falafel-wrap-3314930' },
+      { name:'Veggie Noodle Bowl', desc:'Zucchini noodles with pesto', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/veggie-noodle-bowl' },
+      { name:'Chickpea Salad', desc:'Roasted chickpeas with herbs', time:'30', budget:'low', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a53214/chickpea-salad-recipe/' },
+      { name:'Halloumi Wraps', desc:'Grilled cheese with veggies', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/halloumi-wraps' },
+      { name:'Roasted Vegetable Bowl', desc:'Mixed roasted vegetables over grains', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/roasted-veg-bowl' },
+    ],
+    Dinner: [
+      { name:'Eggplant Parmesan', desc:'Breaded eggplant with marinara & cheese', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/eggplant-parmesan' },
+      { name:'Mushroom Risotto', desc:'Creamy arborio rice with porcini', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/mushroom-risotto' },
+      { name:'Black Bean Tacos', desc:'Spiced black bean tacos with avocado', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/black-bean-tacos' },
+      { name:'Palak Paneer', desc:'Spinach curry with cheese cubes', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.indianhealthyrecipes.com/palak-paneer-recipe/' },
+      { name:'Veggie Burger', desc:'Hearty plant-based burger', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/veggie-burger' },
+      { name:'Stuffed Bell Peppers', desc:'Peppers filled with rice & cheese', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.bbcgoodfood.com/recipes/stuffed-peppers' },
+      { name:'Pasta Primavera', desc:'Pasta with fresh spring vegetables', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/pasta-primavera' },
+    ]
+  },
+  vegan: {
+    Breakfast: [
+      { name:'Overnight Oats', desc:'Creamy oats soaked in almond milk', time:'10', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/overnight-oats' },
+      { name:'Açaí Smoothie Bowl', desc:'Blended açaí with tropical toppings', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.delish.com/cooking/recipe-ideas/recipes/a55869/smoothie-bowl-recipe/' },
+      { name:'Tofu Scramble', desc:'Scrambled tofu with turmeric & veggies', time:'20', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/tofu-scramble' },
+      { name:'Chia Pudding', desc:'Coconut chia pudding with mango', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/chia-seed-pudding' },
+      { name:'Banana Pancakes', desc:'Two-ingredient banana oat pancakes', time:'15', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/banana-oat-pancakes' },
+      { name:'Avocado & Veggies Toast', desc:'Avocado with roasted vegetables', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/vegan-toast' },
+      { name:'Granola Bowl', desc:'Homemade granola with plant milk', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/granola' },
+    ],
+    Lunch: [
+      { name:'Buddha Bowl', desc:'Roasted veg, grains & tahini dressing', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/buddha-bowl' },
+      { name:'Lentil Soup', desc:'Warming spiced red lentil soup', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/red-lentil-soup' },
+      { name:'Falafel Wrap', desc:'Crispy chickpea fritters with hummus', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/falafel-wrap-3314930' },
+      { name:'Jackfruit Tacos', desc:'Pulled jackfruit in smoky sauce', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/jackfruit-tacos' },
+      { name:'Roasted Tomato Soup', desc:'Blended roasted tomatoes with basil', time:'45', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/roasted-tomato-soup' },
+      { name:'Grain Bowl', desc:'Quinoa with roasted veg & avocado', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/grain-bowl-vegan' },
+      { name:'Mushroom Sandwich', desc:'Portobello mushroom burger', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/portobello-mushroom-sandwich' },
+    ],
+    Dinner: [
+      { name:'Mushroom Curry', desc:'Rich mushroom & tomato curry', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/mushroom-curry' },
+      { name:'Lentil Dhal', desc:'Spiced Indian lentil curry', time:'30', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/lentil-dhal' },
+      { name:'Vegan Stir-Fry', desc:'Tofu & vegetables in umami sauce', time:'25', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/vegan-stir-fry' },
+      { name:'Black Bean Enchiladas', desc:'Rolled tortillas in red sauce', time:'45', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/black-bean-enchiladas' },
+      { name:'Thai Green Curry', desc:'Coconut & vegetable curry', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/vegan-green-curry' },
+      { name:'Stuffed Sweet Potato', desc:'Baked sweet potato with black bean filling', time:'45', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/stuffed-sweet-potato-vegan' },
+      { name:'Pasta Arrabbiata', desc:'Spicy tomato pasta', time:'25', budget:'low', skill:'beginner', recipe:'https://www.bbcgoodfood.com/recipes/penne-arrabbiata' },
+    ]
+  },
+  southern: {
+    Breakfast: [
+      { name:'Biscuits & Gravy', desc:'Flaky biscuits with sausage gravy', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/robert-irvine/biscuits-and-gravy-3326515' },
+      { name:'Grits with Cheese', desc:'Creamy stone-ground corn grits', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/cheese-grits' },
+      { name:'Chicken & Waffles', desc:'Crispy fried chicken with fluffy waffles', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/chicken-waffles-southern' },
+      { name:'Cornbread', desc:'Sweet & savory skillet cornbread', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/cornbread-southern' },
+      { name:'Country Ham & Eggs', desc:'Thick-cut ham with fried eggs', time:'20', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/country-breakfast' },
+      { name:'Sweet Potato Hash', desc:'Roasted sweet potato with onion', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/sweet-potato-hash-southern' },
+      { name:'Buttermilk Pancakes', desc:'Fluffy stack with butter & syrup', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/buttermilk-pancakes-southern' },
+    ],
+    Lunch: [
+      { name:'Fried Chicken Sandwich', desc:'Crispy chicken on a buttered bun', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/fried-chicken-sandwich-southern' },
+      { name:'Shrimp & Grits', desc:'Creamy grits with cajun shrimp', time:'30', budget:'high', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/shrimp-and-grits-2136637' },
+      { name:'Gumbo', desc:'Thick okra stew with seafood', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/gumbo-recipe-2127597' },
+      { name:'Pulled Pork Sandwich', desc:'Slow-cooked pork on soft roll', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/pulled-pork-sandwich' },
+      { name:'Pimento Cheese Sandwich', desc:'Southern classic cheese spread', time:'10', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/pimento-cheese-sandwich' },
+      { name:'Fried Green Tomatoes', desc:'Battered & fried green tomatoes', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/fried-green-tomatoes' },
+      { name:'Catfish & Hushpuppies', desc:'Fried catfish with corn puffs', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/fried-catfish-hushpuppies' },
+    ],
+    Dinner: [
+      { name:'Meatloaf', desc:'Classic ground beef with ketchup glaze', time:'60', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/meatloaf-southern' },
+      { name:'BBQ Ribs', desc:'Fall-off-the-bone slow-cooked ribs', time:'120', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/bbq-ribs-southern' },
+      { name:'Chicken & Dumplings', desc:'Creamy chicken stew with fluffy dumplings', time:'60', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/chicken-dumplings-southern' },
+      { name:'Low Country Boil', desc:'Shrimp, corn, potatoes & sausage', time:'45', budget:'high', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/low-country-boil' },
+      { name:'Country Pot Roast', desc:'Braised beef with carrots & potatoes', time:'90', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/pot-roast-southern' },
+      { name:'Fried Catfish Dinner', desc:'Pan-fried catfish with coleslaw', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/fried-catfish-southern' },
+      { name:'Creole Chicken', desc:'Spiced chicken in tomato sauce', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/creole-chicken-southern' },
+    ]
+  },
+  cajun: {
+    Breakfast: [
+      { name:'Beignets', desc:'Fried pastry puffs with powdered sugar', time:'30', budget:'low', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/beignets-cafe-du-monde-2134717' },
+      { name:'Andouille Grits', desc:'Creamy grits with spiced sausage', time:'25', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/andouille-breakfast' },
+      { name:'Cajun Omelet', desc:'Omelet stuffed with andouille & peppers', time:'20', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/cajun-omelet' },
+      { name:'King Cake', desc:'Festive braided pastry cake', time:'60', budget:'mid', skill:'advanced', recipe:'https://www.foodnetwork.com/recipes/king-cake-mardi-gras' },
+      { name:'Dirty Rice Breakfast', desc:'Spiced rice with egg', time:'30', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/dirty-rice-cajun-breakfast' },
+      { name:'Pain Perdu', desc:'Cajun-style French toast', time:'20', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/pain-perdu-cajun' },
+      { name:'Muffaletta Breakfast', desc:'Olive salad & meats on bread', time:'15', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/muffaletta-sandwich' },
+    ],
+    Lunch: [
+      { name:'Shrimp Po\'Boy', desc:'Fried shrimp on French bread', time:'30', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/fried-shrimp-po-boy-2108932' },
+      { name:'Jambalaya', desc:'One-pot spiced rice with meat', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/jambalaya-2107577' },
+      { name:'Gumbo', desc:'Thick roux stew with okra', time:'60', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/gumbo-recipe-2127597' },
+      { name:'Red Beans & Rice', desc:'Slow-cooked Creole red beans', time:'60', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/red-beans-and-rice-3309049' },
+      { name:'Crawfish Boil', desc:'Spiced crawfish with corn & potato', time:'45', budget:'high', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/crawfish-boil-2126862' },
+      { name:'Cajun Pasta', desc:'Spiced creamy pasta', time:'30', budget:'mid', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/cajun-pasta' },
+      { name:'Catfish Po\'Boy', desc:'Fried catfish sandwich', time:'25', budget:'low', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/catfish-poboy' },
+    ],
+    Dinner: [
+      { name:'Shrimp Étouffée', desc:'Shrimp smothered in spicy brown sauce', time:'45', budget:'high', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/shrimp-etouffee-2108856' },
+      { name:'Crawfish Étouffée', desc:'Crawfish in buttery Cajun sauce', time:'45', budget:'high', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/crawfish-etouffee-2109023' },
+      { name:'Cajun Blackened Fish', desc:'Pan-seared fish with Cajun spice crust', time:'30', budget:'high', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/blackened-fish-cajun' },
+      { name:'Chicken & Sausage Gumbo', desc:'Classic roux-based Cajun stew', time:'90', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/gumbo-recipe-2127597' },
+      { name:'Crawfish Boil Dinner', desc:'Large spiced crawfish feast', time:'60', budget:'high', skill:'beginner', recipe:'https://www.foodnetwork.com/recipes/crawfish-boil-dinner' },
+      { name:'Cajun Fried Chicken', desc:'Fried chicken with Cajun spice blend', time:'45', budget:'mid', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/cajun-fried-chicken' },
+      { name:'Seafood Gumbo', desc:'Shrimp & crab gumbo with okra', time:'60', budget:'high', skill:'intermediate', recipe:'https://www.foodnetwork.com/recipes/seafood-gumbo-cajun' },
+    ]
+  }
+};
+
+// ---- INIT ----
+function init() {
+  buildCuisineOptions();
+  buildDietOptions();
+  buildAllergyOptions();
+  updateProgress();
+  lucide.createIcons();
+}
+
+function buildCuisineOptions() {
+  const container = document.getElementById('cuisine-options');
+  container.innerHTML = '';
+  CUISINES.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'inline-chip';
+    btn.setAttribute('data-id', c.id);
+    btn.innerHTML = `${c.emoji} ${c.label}`;
+    btn.onclick = () => toggleCuisine(btn, c.id);
+    container.appendChild(btn);
+  });
+}
+
+function buildDietOptions() {
+  const container = document.getElementById('diet-options');
+  container.innerHTML = '';
+  DIETS.forEach(d => {
+    const btn = document.createElement('button');
+    btn.className = 'inline-chip';
+    btn.setAttribute('data-id', d.id);
+    btn.innerHTML = `${d.emoji} ${d.label}`;
+    btn.onclick = () => toggleMulti(btn, 'diet', d.id);
+    container.appendChild(btn);
+  });
+}
+
+function buildAllergyOptions() {
+  const container = document.getElementById('allergy-options');
+  container.innerHTML = '';
+  ALLERGIES.forEach(a => {
+    const btn = document.createElement('button');
+    btn.className = 'inline-chip';
+    btn.setAttribute('data-id', a.id);
+    btn.innerHTML = `${a.emoji} ${a.label}`;
+    btn.onclick = () => toggleMulti(btn, 'allergies', a.id);
+    container.appendChild(btn);
+  });
+}
+
+// ---- CHIP SELECTION ----
+function selectSingle(btn, field, value) {
+  // Deselect siblings
+  const parent = btn.closest('.grid, .flex');
+  parent.querySelectorAll('button.chip').forEach(b => {
+    b.classList.remove('selected');
+    b.style.borderColor = 'transparent';
+  });
+  btn.classList.add('selected');
+  btn.style.borderColor = '#3bf9ff';
+  profile[field] = value;
+}
+
+function toggleCuisine(btn, id) {
+  const idx = profile.cuisines.indexOf(id);
+  if (idx === -1) {
+    profile.cuisines.push(id);
+    btn.classList.add('selected');
+  } else {
+    profile.cuisines.splice(idx, 1);
+    btn.classList.remove('selected');
+  }
+}
+
+function toggleMulti(btn, field, id) {
+  const arr = profile[field];
+  const idx = arr.indexOf(id);
+  if (idx === -1) {
+    arr.push(id);
+    btn.classList.add('selected');
+  } else {
+    arr.splice(idx, 1);
+    btn.classList.remove('selected');
+  }
+}
+
+// ---- NAVIGATION ----
+function updateProgress() {
+  const pct = Math.round((currentStep / totalSteps) * 100);
+  document.getElementById('progress').style.width = pct + '%';
+  document.getElementById('step-label').textContent = `Step ${currentStep} of ${totalSteps}`;
+  document.getElementById('step-pct').textContent = pct + '%';
+
+  const backBtn = document.getElementById('back-btn');
+  backBtn.classList.toggle('hidden', currentStep === 1);
+
+  const nextBtn = document.getElementById('next-btn');
+  nextBtn.textContent = currentStep === totalSteps ? 'Generate My Plan ✨' : 'Next →';
+}
+
+function showStep(n) {
+  document.querySelectorAll('.step').forEach(el => {
+    el.classList.add('hidden');
+  });
+  const target = document.querySelector(`.step[data-step="${n}"]`);
+  if (target) {
+    target.classList.remove('hidden');
+    target.classList.remove('fade-in');
+    void target.offsetWidth; // reflow
+    target.classList.add('fade-in');
+  }
+  updateProgress();
+}
+
+function nextStep() {
+  // Validation
+  if (currentStep === 1 && !profile.skill) {
+    showToast('Please select your skill level!');
+    return;
+  }
+  if (currentStep === 2 && profile.cuisines.length === 0) {
+    showToast('Pick at least one cuisine!');
+    return;
+  }
+  if (currentStep === 3 && !profile.budget) {
+    showToast('Please select your budget!');
+    return;
+  }
+  if (currentStep === 5 && !profile.time) {
+    showToast('Please select your cooking time!');
+    return;
+  }
+
+  if (currentStep === totalSteps) {
+    profile.cravings = document.getElementById('cravings-input').value;
+    generateMealPlan();
+    return;
+  }
+
+  currentStep++;
+  showStep(currentStep);
+}
+
+function prevStep() {
+  if (currentStep > 1) {
+    currentStep--;
+    showStep(currentStep);
+  }
+}
+
+// ---- MEAL GENERATION ----
+function getMealsForProfile(craving) {
+  let cuisines = profile.cuisines.length > 0 ? profile.cuisines : ['american'];
+  // Filter to known cuisines only
+  cuisines = cuisines.filter(c => MEAL_DB[c]);
+  if (cuisines.length === 0) cuisines = ['american'];
+
+  const results = [];
+  DAYS.forEach(day => {
+    const dayMeals = {};
+    MEAL_TYPES.forEach(type => {
+      // Pick a cuisine for this meal
+      const cuisine = cuisines[Math.floor(Math.random() * cuisines.length)];
+      const pool = (MEAL_DB[cuisine] && MEAL_DB[cuisine][type]) ? MEAL_DB[cuisine][type] : [];
+      
+      // Filter by skill and time
+      let filtered = pool.filter(m => {
+        const skillOk = profile.skill === 'advanced' ? true :
+                        profile.skill === 'intermediate' ? (m.skill !== 'advanced') :
+                        (m.skill === 'beginner');
+        const timeOk = parseInt(m.time) <= parseInt(profile.time || '60');
+        const budgetOk = profile.budget === 'high' ? true :
+                         profile.budget === 'mid' ? (m.budget !== 'high') :
+                         (m.budget === 'low');
+        return skillOk && timeOk && budgetOk;
+      });
+
+      // Fallback if nothing passes filters
+      if (filtered.length === 0) filtered = pool;
+      if (filtered.length === 0) {
+        dayMeals[type] = { name: 'Freestyle Meal', desc: 'Cook something you love!', recipe: '#', cuisine };
+        return;
+      }
+
+      const pick = filtered[Math.floor(Math.random() * filtered.length)];
+      dayMeals[type] = { ...pick, cuisine };
+    });
+    results.push({ day, meals: dayMeals });
+  });
+  return results;
+}
+
+function generateMealPlan() {
+  document.getElementById('loading-overlay').classList.remove('hidden');
+  
+  setTimeout(() => {
+    currentMeals = getMealsForProfile(profile.cravings);
+    document.getElementById('loading-overlay').classList.add('hidden');
+    document.getElementById('intake-view').classList.add('hidden');
+    document.getElementById('planner-view').classList.remove('hidden');
+    renderDaysGrid(currentMeals);
+    lucide.createIcons();
+  }, 1200);
+}
+
+function renderDaysGrid(meals) {
+  const grid = document.getElementById('days-grid');
+  grid.innerHTML = '';
+
+  meals.forEach(({ day, meals: dayMeals }) => {
+    const card = document.createElement('div');
+    card.className = 'rounded-2xl p-5 slide-up';
+    card.style = 'background:rgba(26, 36, 86, 0.6); border:1px solid rgba(51,253,255,0.1);';
+    
+    let mealsHTML = '';
+    MEAL_TYPES.forEach(type => {
+      const m = dayMeals[type];
+      const icons = { Breakfast: '🌅', Lunch: '☀️', Dinner: '🌙' };
+      mealsHTML += `
+        <div class="meal-card rounded-xl p-3 mt-3" style="background:rgba(5,10,48,0.5);">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold mb-1" style="color:#3bf9ff;">${icons[type]} ${type}</p>
+              <p class="font-semibold text-sm" style="color:#f4f6fc;">${m.name}</p>
+              <p class="text-xs mt-1" style="color:rgba(244,246,252,0.6);">${m.desc}</p>
+            </div>
+            ${m.recipe && m.recipe !== '#' ? `<a href="${m.recipe}" target="_blank" class="recipe-link flex-shrink-0 text-xs mt-1">
+              <i data-lucide="external-link" style="width:14px;height:14px;"></i>
+            </a>` : ''}
+          </div>
+        </div>`;
+    });
+
+    card.innerHTML = `
+      <h2 class="font-display text-xl" style="color:#f4f6fc;">${day}</h2>
+      ${mealsHTML}`;
+    grid.appendChild(card);
+  });
+
+  lucide.createIcons();
+}
+
+// ---- PLANNER ACTIONS ----
+function showCravingsPrompt() {
+  const banner = document.getElementById('cravings-banner');
+  banner.classList.toggle('hidden');
+}
+
+function regenerateMeals() {
+  const craving = document.getElementById('craving-refresh').value;
+  profile.cravings = craving;
+  document.getElementById('cravings-banner').classList.add('hidden');
+  document.getElementById('loading-overlay').classList.remove('hidden');
+  
+  setTimeout(() => {
+    currentMeals = getMealsForProfile(craving);
+    document.getElementById('loading-overlay').classList.add('hidden');
+    renderDaysGrid(currentMeals);
+  }, 900);
+}
+
+function showShareOptions() {
+  document.getElementById('share-modal').classList.remove('hidden');
+  lucide.createIcons();
+}
+
+function closeShareModal() {
+  document.getElementById('share-modal').classList.add('hidden');
+}
+
+function printPlan() {
+  closeShareModal();
+  window.print();
+}
+
+function copyPlan() {
+  let text = '🍽️ My Weekly Meal Plan\n\n';
+  currentMeals.forEach(({ day, meals }) => {
+    text += `📅 ${day}\n`;
+    MEAL_TYPES.forEach(type => {
+      const m = meals[type];
+      text += `  ${type}: ${m.name} — ${m.desc}\n`;
+    });
+    text += '\n';
+  });
+  navigator.clipboard.writeText(text).then(() => {
+    closeShareModal();
+    showToast('Copied to clipboard! 📋');
+  }).catch(() => {
+    showToast('Copy failed. Try printing instead.');
+  });
+}
+
+function resetProfile() {
+  if (!confirm('Start over? Your current plan will be cleared.')) return;
+  profile = { skill: '', cuisines: [], budget: '', diet: [], allergies: [], time: '', cravings: '' };
+  currentStep = 1;
+  currentMeals = [];
+  document.getElementById('planner-view').classList.add('hidden');
+  document.getElementById('intake-view').classList.remove('hidden');
+  buildCuisineOptions();
+  buildDietOptions();
+  buildAllergyOptions();
+  showStep(1);
+}
+
+// ---- TOAST ----
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.remove('hidden', 'toast-hide');
+  toast.classList.add('toast-show');
+  setTimeout(() => {
+    toast.classList.remove('toast-show');
+    toast.classList.add('toast-hide');
+    setTimeout(() => toast.classList.add('hidden'), 300);
+  }, 2500);
+}
+
+// ---- START ----
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
